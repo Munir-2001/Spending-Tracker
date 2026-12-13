@@ -20,10 +20,19 @@ export const SITE_DESCRIPTION =
  * zero config. VERCEL_* are server env vars, and SITE_URL is never read on the
  * client, so this stays correct.
  */
-export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL &&
-    `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`) ||
-  (process.env.VERCEL_URL && `https://${process.env.VERCEL_URL}`) ||
-  "https://ledger.app"
-).replace(/\/$/, "");
+export const SITE_URL =
+  normalizeOrigin(process.env.NEXT_PUBLIC_SITE_URL) ||
+  normalizeOrigin(process.env.VERCEL_PROJECT_PRODUCTION_URL) ||
+  normalizeOrigin(process.env.VERCEL_URL) ||
+  "https://ledger.app";
+
+/**
+ * Tolerate env values entered as a bare host ("theledgerapp.vercel.app"): add
+ * https://, trim whitespace and a trailing slash. Undefined for empty values.
+ * Without this, `new URL(SITE_URL)` throws and the build fails.
+ */
+export function normalizeOrigin(raw: string | undefined): string | undefined {
+  const v = raw?.trim().replace(/\/+$/, "");
+  if (!v) return undefined;
+  return /^https?:\/\//i.test(v) ? v : `https://${v}`;
+}

@@ -4,6 +4,7 @@ import Stripe from "stripe";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { SubscriptionStatus } from "@/lib/schema";
+import { normalizeOrigin } from "@/lib/site";
 
 /**
  * Stripe billing. The paywall's $0.99 trial + $12/mo Pro. All config is env-
@@ -21,7 +22,7 @@ export function getStripe(): Stripe | null {
 }
 
 const site = () =>
-  process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") || "http://localhost:3000";
+  normalizeOrigin(process.env.NEXT_PUBLIC_SITE_URL) || "http://localhost:3000";
 
 /** Stripe subscription status → our stored enum. */
 export function mapStatus(s: Stripe.Subscription.Status): SubscriptionStatus {

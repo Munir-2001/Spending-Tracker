@@ -30,7 +30,7 @@ import {
 import { useAppData } from "@/components/transactions/transactions-provider";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { formatMoney } from "@/lib/format";
-import { assetsBase, pendingReceivablesBase } from "@/lib/compute";
+import { assetsBase } from "@/lib/compute";
 import { cn } from "@/lib/utils";
 
 const icons: Record<string, typeof Landmark> = {
@@ -91,10 +91,8 @@ export default function AccountsPage() {
     return [...totals.entries()];
   }, [accounts, balanceOf]);
 
-  const receivables = pendingReceivablesBase(items, fx);
   const baseTotal =
     perCurrency.reduce((sum, [cur, amt]) => sum + fx.toBase(amt, cur), 0) +
-    receivables +
     assetsBase(assets, fx);
 
   // Roll up a group's leaf descendants into per-currency subtotals.

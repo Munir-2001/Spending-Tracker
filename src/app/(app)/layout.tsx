@@ -6,6 +6,8 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { DataLoadError } from "@/components/data-load-error";
 import { ModeToggle } from "@/components/mode-toggle";
 import { PrivacyToggle } from "@/components/privacy-toggle";
+import { SafeModeToggle } from "@/components/safe-mode-toggle";
+import { AssistantPanel } from "@/components/assistant/assistant-panel";
 import { PrivacyGate } from "@/components/privacy-gate";
 import { TransactionsProvider } from "@/components/transactions/transactions-provider";
 import { InvoicesProvider } from "@/components/invoices/invoices-provider";
@@ -186,8 +188,10 @@ export default async function AppLayout({
           </div>
           <div className="ml-auto flex items-center gap-1.5">
             <PrivacyToggle />
+            <SafeModeToggle />
             <ModeToggle />
             <VoiceCapture />
+            <AssistantPanel />
             <NewTransactionButton />
           </div>
         </header>

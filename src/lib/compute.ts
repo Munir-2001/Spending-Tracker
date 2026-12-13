@@ -444,14 +444,7 @@ export function netWorthComposition(
     if (value !== 0)
       slices.push({ id: a.id, label: a.name, kind: "asset", value });
   }
-  const receivable = pendingReceivablesBase(transactions, fx);
-  if (receivable > 0)
-    slices.push({
-      id: "receivables",
-      label: "Owed to you",
-      kind: "receivable",
-      value: receivable,
-    });
+  // Money owed to you isn't counted until it's actually received.
   return slices.sort((a, b) => b.value - a.value);
 }
 
@@ -487,7 +480,8 @@ export function netWorthSnapshot(
   const assetsTotal = assetsBase(assets, fx);
   const receivables = pendingReceivablesBase(transactions, fx);
   return {
-    value: accountsTotal + assetsTotal + receivables,
+    // Receivables are reported in the breakdown but not counted until received.
+    value: accountsTotal + assetsTotal,
     breakdown: { accounts: accountsTotal, assets: assetsTotal, receivables },
   };
 }

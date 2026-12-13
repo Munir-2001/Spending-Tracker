@@ -35,7 +35,7 @@ const swissquoteUrl = (metal: "XAU" | "XAG") =>
  * these responses (never render or eval them), so this bounds-check is the
  * whole sanitization surface.
  */
-function sane(n: unknown, max: number): number | null {
+export function sane(n: unknown, max: number): number | null {
   const v = typeof n === "number" ? n : Number(n);
   return Number.isFinite(v) && v > 0 && v < max ? v : null;
 }
@@ -49,7 +49,7 @@ const MAX_COIN_USD = 100_000_000; // USD per coin
 // API can't stall the serverless function — it aborts, and the caller's existing
 // try/catch degrades to the last-known cached value.
 const FETCH_TIMEOUT_MS = 8000;
-function timedFetch(url: string, init: RequestInit = {}): Promise<Response> {
+export function timedFetch(url: string, init: RequestInit = {}): Promise<Response> {
   return fetch(url, { ...init, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
 }
 
@@ -252,7 +252,7 @@ async function dbCacheSet(admin: SupabaseClient, key: string, value: unknown): P
 }
 
 /** Batch read (one query) — for per-item caches like crypto coins. */
-async function dbCacheGetMany(
+export async function dbCacheGetMany(
   admin: SupabaseClient,
   keys: string[]
 ): Promise<Map<string, { data: unknown; at: string }>> {
@@ -273,7 +273,7 @@ async function dbCacheGetMany(
 }
 
 /** Batch upsert — writes only the keys that were refreshed this call. */
-async function dbCacheSetMany(
+export async function dbCacheSetMany(
   admin: SupabaseClient,
   entries: { key: string; data: unknown }[]
 ): Promise<void> {

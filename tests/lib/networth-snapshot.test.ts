@@ -115,11 +115,10 @@ describe("netWorthSnapshot", () => {
     expect(snap.breakdown.accounts).toBe(accountsTotal);
     expect(snap.breakdown.assets).toBe(250_000);
     expect(snap.breakdown.receivables).toBe(2_000);
-    expect(snap.value).toBe(
-      snap.breakdown.accounts + snap.breakdown.assets + snap.breakdown.receivables
-    );
-    // a1 = 100000 - 5000 - 2000 = 93000; a2 = -30000; assets 250000; recv 2000
-    expect(snap.value).toBe(93_000 - 30_000 + 250_000 + 2_000);
+    // Money owed to you is reported but NOT counted until it's actually received.
+    expect(snap.value).toBe(snap.breakdown.accounts + snap.breakdown.assets);
+    // a1 = 100000 - 5000 - 2000 = 93000; a2 = -30000; assets 250000
+    expect(snap.value).toBe(93_000 - 30_000 + 250_000);
   });
 
   it("rolls multi-currency holdings up to the base currency", () => {

@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+import { COINS } from "@/lib/coins";
+import { CURRENCIES } from "@/lib/currency";
+
 /**
  * Server-side input validation + sanitization (defense in depth). Every mutating
  * server action parses its input through one of these schemas before touching
@@ -24,6 +27,8 @@ const intAmount = z.number().int();
 
 // ISO yyyy-mm-dd.
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** Client-generated idempotency key (see createTransaction / recordTransfer). */
+const idempotencyKey = z.string().regex(/^[A-Za-z0-9:_-]{8,100}$/).optional();
 
 // Safe CSS color: hex, var(--token), oklch()/hsl()/rgb()/rgba() — and nothing
 // else (no semicolons, no url(), no expression(), no injection).
@@ -87,6 +92,7 @@ export const transactionInput = z.object({
       note: z.string().trim().max(500),
     })
     .optional(),
+  idempotencyKey,
 });
 
 export const assetInput = z.object({
@@ -161,6 +167,7 @@ export const transferInput = z.object({
   toAmount: z.number().int().positive(),
   date: isoDate,
   note: z.string().trim().max(200),
+  idempotencyKey,
 });
 
 export const repaymentInput = z.object({
@@ -329,3 +336,17 @@ export const invoicePaymentInput = z.object({
 
 export const idInput = idStr;
 export const categoryIdInput = z.string().trim().max(64);
+
+// Historical price lookups (asset dashboard): gold (xau) or a listed coin ticker,
+// in a supported currency, for a bounded number of dates.
+export const MAX_HISTORY_DATES = 120;
+const historyCodes = new Set(["xau", ...COINS.map((c) => c.symbol.toLowerCase())]);
+export const priceHistoryInput = z.object({
+  code: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .refine((c) => historyCodes.has(c), "Unsupported asset"),
+  currency: currency.refine((c) => CURRENCIES.some((x) => x.code === c), "Unsupported currency"),
+  dates: z.array(isoDate).min(1).max(MAX_HISTORY_DATES),
+});

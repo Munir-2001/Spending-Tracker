@@ -8,7 +8,6 @@ import {
   currenciesInUse,
   monthFlowsBase,
   netWorthBase,
-  pendingReceivablesBase,
 } from "@/lib/compute";
 import { formatMoney } from "@/lib/format";
 import { useAppData } from "@/components/transactions/transactions-provider";
@@ -26,7 +25,6 @@ export function NetWorthHero() {
 
   const netWorth =
     netWorthBase(accounts, balanceOf, fx) +
-    pendingReceivablesBase(items, fx) +
     assetsBase(assets, fx);
   const { net } = monthFlowsBase(items, now.getFullYear(), now.getMonth(), fx);
 

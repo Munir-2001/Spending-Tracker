@@ -10,6 +10,12 @@ import {
   useState,
 } from "react";
 import { toast } from "sonner";
+import { useSafeMode } from "@/hooks/use-safe-mode";
+import {
+  disguiseCategories,
+  disguiseTransactions,
+  hiddenCategoryIds,
+} from "@/lib/safe-mode";
 
 import type {
   Account,
@@ -385,7 +391,12 @@ export function TransactionsProvider({
 
   const addTransaction = useCallback((input: NewTransaction) => {
     createTransaction(input)
-      .then((saved) => setItems((prev) => [saved, ...prev].sort(byDateDesc)))
+      .then((saved) =>
+        // An idempotent re-send returns the already-saved row — don't list it twice.
+        setItems((prev) =>
+          prev.some((t) => t.id === saved.id) ? prev : [saved, ...prev].sort(byDateDesc)
+        )
+      )
       .catch(() => toast.error("Couldn't save transaction. Please try again."));
   }, []);
 
@@ -794,6 +805,24 @@ export function TransactionsProvider({
     [categories]
   );
 
+  // Safe mode: screens get a disguised copy (text only — amounts untouched);
+  // the provider, its dialogs and every save keep working on the real data.
+  const safeMode = useSafeMode();
+  const hiddenCats = useMemo(() => hiddenCategoryIds(categories), [categories]);
+  const shownCategories = useMemo(
+    () => (safeMode ? disguiseCategories(categories, hiddenCats) : categories),
+    [safeMode, categories, hiddenCats]
+  );
+  const shownItems = useMemo(
+    () => (safeMode ? disguiseTransactions(items, hiddenCats) : items),
+    [safeMode, items, hiddenCats]
+  );
+  const shownCategoriesById = useMemo(
+    () =>
+      safeMode ? new Map(shownCategories.map((c) => [c.id, c])) : categoriesById,
+    [safeMode, shownCategories, categoriesById]
+  );
+
   // Shared with the server-side snapshot job so a stored net worth matches the
   // live figure exactly (see @/lib/compute#accountBalances).
   const ownBalance = useMemo(
@@ -833,7 +862,7 @@ export function TransactionsProvider({
 
   const value = useMemo<Ctx>(
     () => ({
-      items,
+      items: shownItems,
       addTransaction,
       saveTransaction,
       deleteTransaction,
@@ -861,7 +890,8 @@ export function TransactionsProvider({
         setAddOpenState(true);
       },
       openEditTransaction: (t: Transaction) => {
-        setEditingTransaction(t);
+        // Always edit the real record so a disguised label can never be saved.
+        setEditingTransaction(items.find((x) => x.id === t.id) ?? t);
         setAddOpenState(true);
       },
       assignEvent,
@@ -896,7 +926,7 @@ export function TransactionsProvider({
         setAddAccountOpenState(true);
       },
       setAddAccountOpen,
-      categories,
+      categories: shownCategories,
       addCategory,
       saveCategory,
       deleteCategory,
@@ -907,7 +937,7 @@ export function TransactionsProvider({
         setCategoryOpen(true);
       },
       openEditCategory: (c: Category) => {
-        setEditingCategory(c);
+        setEditingCategory(categoriesById.get(c.id) ?? c);
         setCategoryOpen(true);
       },
       setCategoryOpen: (open: boolean) => {
@@ -975,7 +1005,7 @@ export function TransactionsProvider({
         if (!open) setEditingRecurring(null);
       },
       getAccount: (id) => accountsById.get(id),
-      getCategory: (id) => categoriesById.get(id),
+      getCategory: (id) => shownCategoriesById.get(id),
       balanceOf: (id) => ownBalance.get(id) ?? 0,
       snapshots,
       baseCurrency,
@@ -1018,7 +1048,6 @@ export function TransactionsProvider({
       isAddAccountOpen,
       editingAccount,
       setAddAccountOpen,
-      categories,
       addCategory,
       saveCategory,
       deleteCategory,
@@ -1054,6 +1083,9 @@ export function TransactionsProvider({
       editingRecurring,
       accountsById,
       categoriesById,
+      shownItems,
+      shownCategories,
+      shownCategoriesById,
       ownBalance,
       snapshots,
       baseCurrency,

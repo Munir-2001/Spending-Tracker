@@ -7,7 +7,6 @@ import {
   currenciesInUse,
   monthFlowsBase,
   netWorthBase,
-  pendingReceivablesBase,
 } from "@/lib/compute";
 import { formatMoney } from "@/lib/format";
 import { useAppData } from "@/components/transactions/transactions-provider";
@@ -19,7 +18,6 @@ export function SummaryCards() {
 
   const netWorth =
     netWorthBase(accounts, balanceOf, fx) +
-    pendingReceivablesBase(items, fx) +
     assetsBase(assets, fx);
   const { income, expense, net } = monthFlowsBase(
     items,

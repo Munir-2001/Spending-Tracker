@@ -522,6 +522,8 @@ export type NewTransactionInput = {
   notIncome?: boolean;
   /** Event to group this under; null = none; omitted = leave unchanged on edit. */
   eventId?: string | null;
+  /** Client-generated key: re-sending the same key returns the saved row instead of a duplicate. */
+  idempotencyKey?: string;
 };
 
 /** Input for moving money between an account and another account or asset. */
@@ -534,6 +536,8 @@ export type TransferInput = {
   toAmount: number; // positive minor units, in the destination's currency
   date: string;
   note: string;
+  /** Client-generated key: re-sending the same key records nothing new. */
+  idempotencyKey?: string;
 };
 
 /** Input for recording a repayment inflow that settles a reimbursable expense. */

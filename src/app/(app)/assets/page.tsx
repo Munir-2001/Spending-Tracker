@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   Home,
   Car,
@@ -20,6 +21,7 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   Minus,
+  LineChart,
 } from "lucide-react";
 
 import type { Asset, AssetLot } from "@/lib/data";
@@ -41,6 +43,7 @@ import { coinTicker } from "@/lib/coins";
 import { formatMoney, formatRelativeDay } from "@/lib/format";
 import { toMajorUnits, type Fx } from "@/lib/currency";
 import { cn } from "@/lib/utils";
+import { goldGramPriceIn } from "@/lib/asset-dashboard";
 
 const icons: Record<AssetType, typeof Home> = {
   property: Home,
@@ -62,12 +65,6 @@ const typeLabels: Record<AssetType, string> = {
   valuable: "Valuable",
   other: "Other",
 };
-
-/** Per-gram 24k price in `currency` derived from the USD spot + the user's rates. */
-function gramPriceIn(currency: string, usdGram: number | null, fx: Fx): number | null {
-  if (usdGram == null) return null;
-  return (usdGram * (fx.rates.USD ?? 1)) / (fx.rates[currency] ?? 1);
-}
 
 export default function AssetsPage() {
   const {
@@ -224,7 +221,13 @@ export default function AssetsPage() {
 
           {hasGold && (
             <Reveal delay={0.08}>
-              <PerfCard label="Gold · vs what you paid" perf={goldPerf} />
+              <Link
+                href="/assets/gold"
+                className="block rounded-2xl transition-opacity hover:opacity-90"
+                aria-label="Open the gold dashboard"
+              >
+                <PerfCard label="Gold · vs what you paid · open dashboard" perf={goldPerf} />
+              </Link>
             </Reveal>
           )}
           {hasCrypto && (
@@ -315,7 +318,7 @@ function AssetRow({
         ? `${fmtQty(asset.quantity, 8)} ${ticker}`
         : null;
   // Current per-unit price used to value each lot in the history.
-  const gramPrice = isGold ? gramPriceIn(asset.currency, usdGram, fx) : null;
+  const gramPrice = isGold ? goldGramPriceIn(asset.currency, usdGram, fx) : null;
   const coinPrice =
     isCrypto && asset.quantity
       ? toMajorUnits(asset.value, asset.currency) / asset.quantity
@@ -341,7 +344,12 @@ function AssetRow({
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium leading-tight">{asset.name}</p>
+          <Link
+            href={`/assets/${asset.id}`}
+            className="block truncate text-sm font-medium leading-tight hover:underline"
+          >
+            {asset.name}
+          </Link>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">
             {typeLabels[asset.type]}
             {sub ? ` · ${sub}` : ""}
@@ -391,6 +399,12 @@ function AssetRow({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            <DropdownMenuItem asChild>
+              <Link href={`/assets/${asset.id}`}>
+                <LineChart className="size-4" />
+                Open dashboard
+              </Link>
+            </DropdownMenuItem>
             {isMarket && (
               <DropdownMenuItem onClick={onAddLot}>
                 <Plus className="size-4" />

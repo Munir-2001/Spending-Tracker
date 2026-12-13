@@ -48,3 +48,6 @@ next-env.d.ts
 
 # local-only scripts + scratch (never pushed)
 /local/
+
+# local agent-tool state (claude-flow / ruflo) — never committed
+/.claude-flow/

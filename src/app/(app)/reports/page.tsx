@@ -9,7 +9,6 @@ import {
   assetsBase,
   categoryLinesOf,
   netWorthBase,
-  pendingReceivablesBase,
   rollupCategoryId,
 } from "@/lib/compute";
 import { formatMoney, formatPercent } from "@/lib/format";
@@ -65,7 +64,6 @@ export default function ReportsPage() {
 
   const netWorth =
     netWorthBase(accounts, balanceOf, fx) +
-    pendingReceivablesBase(items, fx) +
     assetsBase(assets, fx);
   const savingsRate = statement.income > 0 ? statement.net / statement.income : 0;
   const money = { currency: baseCurrency } as const;

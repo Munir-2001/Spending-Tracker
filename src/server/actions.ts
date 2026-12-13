@@ -891,6 +891,20 @@ function buildLines(
   return { rows, items: rows.map(lineToUi), total };
 }
 
+/** external_id for an idempotent write (null when no key was sent). */
+const idemExternalId = (key: string | undefined, part = "") =>
+  key ? hashToken(`idem:${key}${part}`) : null;
+
+/** The row already saved under an idempotency external_id, if any. */
+async function findByExternalId(ext: string | null): Promise<TransactionRow | null> {
+  if (!ext) return null;
+  const [row] = await db.selectWhere("transactions", { external_id: ext });
+  return row ?? null;
+}
+
+const isUniqueViolation = (err: unknown) =>
+  (err as { code?: string } | null)?.code === "23505";
+
 export async function createTransaction(
   raw: NewTransactionInput
 ): Promise<Transaction> {
@@ -902,6 +916,12 @@ export async function createTransaction(
   const id = randomUUID();
   const split = Boolean(input.items && input.items.length);
   const { rows: lineRows, items, total } = buildLines(id, input, now);
+
+  // Same key sent again (double-click, reopened assistant card, retry) →
+  // return what was already saved instead of creating a duplicate.
+  const ext = idemExternalId(input.idempotencyKey);
+  const existing = await findByExternalId(ext);
+  if (existing) return transactionToUi(existing);
 
   const row: TransactionRow = {
     id,
@@ -915,7 +935,7 @@ export async function createTransaction(
     currency,
     status: "posted",
     source: "manual",
-    external_id: null,
+    external_id: ext,
     notes: null,
     ...noReimburse,
     reimburse_person: enc(input.reimbursement?.person ?? null),
@@ -928,7 +948,14 @@ export async function createTransaction(
     updated_at: now,
   };
 
-  await db.insert("transactions", row);
+  try {
+    await db.insert("transactions", row);
+  } catch (err) {
+    // Two identical requests raced: the unique index kept one — return it.
+    const dup = isUniqueViolation(err) ? await findByExternalId(ext) : null;
+    if (dup) return transactionToUi(dup);
+    throw err;
+  }
   for (const l of lineRows) await db.insert("transaction_lines", l);
   revalidateTxnViews();
   return transactionToUi(row, items);
@@ -1175,11 +1202,18 @@ export async function recordTransfer(
   const userId = await getUserId();
   const now = new Date().toISOString();
 
+  // Same key sent again → this transfer was already recorded; do nothing.
+  const outExt = idemExternalId(input.idempotencyKey, ":out");
+  const inExt = idemExternalId(input.idempotencyKey, ":in");
+  if ((await findByExternalId(outExt)) || (await findByExternalId(inExt)))
+    return { source: null, dest: null, asset: null, fromAsset: null };
+
   const leg = (
     accountId: string,
     amount: number,
     currency: string,
-    desc: string
+    desc: string,
+    externalId: string | null
   ): TransactionRow => ({
     id: randomUUID(),
     user_id: userId,
@@ -1192,7 +1226,7 @@ export async function recordTransfer(
     currency,
     status: "posted",
     source: "manual",
-    external_id: null,
+    external_id: externalId,
     notes: input.note ? enc(input.note) : null,
     ...noReimburse,
     is_transfer: true,
@@ -1224,7 +1258,8 @@ export async function recordTransfer(
       input.fromId,
       -Math.abs(input.amount),
       fromCur,
-      `Transfer to ${destLabel}`
+      `Transfer to ${destLabel}`,
+      outExt
     );
     await db.insert("transactions", sourceRow);
     source = transactionToUi(sourceRow);
@@ -1240,7 +1275,8 @@ export async function recordTransfer(
       input.toId,
       Math.abs(input.toAmount),
       toAccount?.currency ?? fromCur,
-      `Transfer from ${fromName}`
+      `Transfer from ${fromName}`,
+      inExt
     );
     await db.insert("transactions", destRow);
     dest = transactionToUi(destRow);

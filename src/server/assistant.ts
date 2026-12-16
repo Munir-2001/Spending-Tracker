@@ -1,18 +1,16 @@
 import "server-only";
 
 /**
- * Server side of the in-app assistant: loads the signed-in user's context,
- * enforces the daily message limit, and runs the agent over the shared free LLM
- * chain. All data reads go through the normal RLS/workspace-scoped actions, so
- * the assistant only ever sees the current user's active workspace.
+ * Server side of the in-app assistant: loads the signed-in user's context and
+ * runs the agent over the shared free LLM chain (the daily limit lives in
+ * `@/server/ai-quota`). All data reads go through the normal RLS/workspace-
+ * scoped actions, so the assistant only sees the current user's workspace.
  */
 import { isLotPriced } from "@/lib/asset-funding";
 import { runAgent } from "@/lib/assistant/agent";
 import { buildSystemPrompt } from "@/lib/assistant/prompt";
 import { searchTransactions } from "@/lib/assistant/tools";
 import type { AssistantContext, AssistantResponse, ChatTurn } from "@/lib/assistant/types";
-import { createClient } from "@/lib/supabase/server";
-import { SUPABASE_CONFIGURED } from "@/lib/supabase/config";
 import {
   getSettings,
   listAccounts,
@@ -23,30 +21,7 @@ import {
 } from "@/server/actions";
 import { chat } from "@/server/llm";
 
-const DEFAULT_DAILY_LIMIT = 50;
 const RECENT_MERCHANTS = 40;
-
-export function dailyLimit(): number {
-  const n = Number(process.env.ASSISTANT_DAILY_LIMIT);
-  return Number.isFinite(n) && n > 0 ? Math.floor(n) : DEFAULT_DAILY_LIMIT;
-}
-
-/**
- * Count one message against today's limit. Returns false when over it. Fails
- * open (allows) when the 0026 migration isn't applied, so the feature still works.
- */
-export async function consumeQuota(): Promise<boolean> {
-  if (!SUPABASE_CONFIGURED) return true;
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("consume_assistant_quota", {
-    p_limit: dailyLimit(),
-  });
-  if (error) {
-    console.error("[assistant] quota check skipped (apply migration 0026):", error.message);
-    return true;
-  }
-  return data === true;
-}
 
 async function loadContext(today: string) {
   const [accounts, assets, categories, events, items, settings] = await Promise.all([

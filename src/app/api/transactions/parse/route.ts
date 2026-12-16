@@ -6,6 +6,7 @@ import {
   type ExtractContext,
 } from "@/lib/extract-transaction";
 import { hasServerProvider, extractViaServer } from "@/server/extract";
+import { consumeAiQuota, quotaExceededResponse } from "@/server/ai-quota";
 
 /**
  * `POST /api/transactions/parse` → turn a spoken/typed sentence into a
@@ -17,6 +18,13 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_TRANSCRIPT = 2000;
+// Client-sent context goes into the prompt, so bound its size (cost / abuse).
+const MAX_CONTEXT_ITEMS = 200;
+const MAX_FIELD = 80;
+const str = (v: unknown) => (typeof v === "string" ? v.slice(0, MAX_FIELD) : "");
+function capList<T>(raw: unknown, pick: (item: Record<string, unknown> | undefined) => T): T[] {
+  return Array.isArray(raw) ? raw.slice(0, MAX_CONTEXT_ITEMS).map((x) => pick(x as Record<string, unknown>)) : [];
+}
 
 type ParseBody = {
   transcript?: unknown;
@@ -43,8 +51,12 @@ export async function POST(req: Request) {
 
   const rawCtx = body.context ?? {};
   const context: ExtractContext = {
-    categories: Array.isArray(rawCtx.categories) ? rawCtx.categories : [],
-    accounts: Array.isArray(rawCtx.accounts) ? rawCtx.accounts : [],
+    categories: capList(rawCtx.categories, (c) => ({ id: str(c?.id), label: str(c?.label) })),
+    accounts: capList(rawCtx.accounts, (a) => ({
+      id: str(a?.id),
+      name: str(a?.name),
+      currency: str(a?.currency).slice(0, 3),
+    })),
     baseCurrency:
       typeof rawCtx.baseCurrency === "string" && rawCtx.baseCurrency
         ? rawCtx.baseCurrency
@@ -59,6 +71,7 @@ export async function POST(req: Request) {
   if (!hasServerProvider()) {
     return Response.json({ needsClientFallback: true });
   }
+  if (!(await consumeAiQuota())) return quotaExceededResponse();
 
   const prompt = buildExtractPrompt(transcript, context);
   const completion = await extractViaServer(prompt);

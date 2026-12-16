@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { SUPABASE_CONFIGURED } from "@/lib/supabase/config";
-import { consumeQuota, dailyLimit, runAssistant } from "@/server/assistant";
+import { consumeAiQuota, quotaExceededResponse } from "@/server/ai-quota";
+import { runAssistant } from "@/server/assistant";
 import { hasServerProvider } from "@/server/llm";
 
 /**
@@ -47,11 +48,7 @@ export async function POST(req: Request) {
   if (!hasServerProvider())
     return Response.json({ error: "The assistant isn't configured on this server." }, { status: 503 });
 
-  if (!(await consumeQuota()))
-    return Response.json(
-      { error: `You've reached today's limit of ${dailyLimit()} assistant messages. It resets tomorrow.` },
-      { status: 429 }
-    );
+  if (!(await consumeAiQuota())) return quotaExceededResponse();
 
   try {
     return Response.json(await runAssistant(history, parsed.data.today));

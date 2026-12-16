@@ -57,6 +57,9 @@ export async function getPublicInvoice(
         .from("clients")
         .select("*")
         .eq("id", invoiceRow.client_id)
+        // Service role bypasses RLS: only ever return the invoice owner's row,
+        // even if a forged client_id points at someone else's.
+        .eq("user_id", invoiceRow.user_id)
         .maybeSingle();
       if (cl) client = clientToUi(cl as ClientRow);
     }
@@ -66,6 +69,9 @@ export async function getPublicInvoice(
         .from("payment_accounts")
         .select("*")
         .eq("id", invoiceRow.payment_account_id)
+        // Service role bypasses RLS: only ever return the invoice owner's row,
+        // even if a forged payment_account_id points at someone else's.
+        .eq("user_id", invoiceRow.user_id)
         .maybeSingle();
       if (pa) paymentAccount = paymentAccountToUi(pa as PaymentAccountRow);
     }

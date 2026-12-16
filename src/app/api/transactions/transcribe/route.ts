@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { SUPABASE_CONFIGURED } from "@/lib/supabase/config";
 import { hasTranscribeProvider, transcribeAudio } from "@/server/transcribe";
+import { consumeAiQuota, quotaExceededResponse } from "@/server/ai-quota";
 
 /**
  * Speech-to-text for voice capture.
@@ -14,7 +15,9 @@ import { hasTranscribeProvider, transcribeAudio } from "@/server/transcribe";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MAX_BYTES = 25 * 1024 * 1024; // Groq's free-tier upload ceiling.
+// A few minutes of compressed speech — plenty for dictation, and caps the cost
+// of any single request (Groq's own ceiling is 25 MB).
+const MAX_BYTES = 5 * 1024 * 1024;
 
 async function requireUser(): Promise<boolean> {
   if (!SUPABASE_CONFIGURED) return true; // Local file mode = single demo user.
@@ -36,6 +39,7 @@ export async function POST(req: Request) {
   if (!hasTranscribeProvider()) {
     return Response.json({ needsClientFallback: true });
   }
+  if (!(await consumeAiQuota())) return quotaExceededResponse();
 
   const form = await req.formData().catch(() => null);
   const audio = form?.get("audio");

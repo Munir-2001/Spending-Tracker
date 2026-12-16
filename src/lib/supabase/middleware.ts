@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_CONFIGURED } from "@/lib/supabase/config";
+import { isPublicPath } from "@/lib/public-routes";
 
 /**
  * Refreshes the Supabase session on every request and guards routes:
@@ -51,25 +52,9 @@ export async function updateSession(
   }
 
   const path = request.nextUrl.pathname;
-  // Publicly reachable without signing in: the landing (which hosts the Google
-  // OAuth button), the OAuth callback, legal pages, and the SEO / social /
-  // metadata assets — those are fetched by unauthenticated crawlers and social
-  // scrapers, so they must never be redirected to the landing.
-  const isPublicRoute =
-    path === "/" ||
-    // Cron routes authenticate themselves with CRON_SECRET (no user session),
-    // so they must bypass the login redirect.
-    path.startsWith("/api/cron") ||
-    path.startsWith("/auth") ||
-    path.startsWith("/privacy") ||
-    path.startsWith("/terms") ||
-    path.startsWith("/opengraph-image") ||
-    path.startsWith("/twitter-image") ||
-    path.startsWith("/icon") ||
-    path === "/robots.txt" ||
-    path === "/sitemap.xml" ||
-    path === "/llms.txt" ||
-    path === "/manifest.webmanifest";
+  // Public paths (landing, OAuth, cron, Stripe webhook, public invoices, SEO):
+  // see @/lib/public-routes.
+  const isPublicRoute = isPublicPath(path);
 
   if (!user && !isPublicRoute) {
     const url = request.nextUrl.clone();

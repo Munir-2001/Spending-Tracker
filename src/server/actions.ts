@@ -1953,6 +1953,29 @@ function eventFields(input: NewEventInput) {
  * one of the user's events in this workspace — a foreign-key check alone would
  * let a transaction point at someone else's event.
  */
+/**
+ * Reject a foreign id the caller doesn't own. FK checks ignore RLS, so without
+ * this a user could point their invoice at another user's client or payment
+ * account (which the public invoice page would then display).
+ */
+async function assertOwned(
+  table: "clients" | "payment_accounts" | "accounts",
+  id: string | null | undefined,
+  label: string
+): Promise<void> {
+  if (!id) return;
+  const row = await db.findById(table, id);
+  if (!row || row.user_id !== (await getUserId())) throw new Error(`${label} not found`);
+}
+
+async function assertInvoiceRefsOwned(input: NewInvoiceInput): Promise<void> {
+  await Promise.all([
+    assertOwned("clients", input.clientId, "Client"),
+    assertOwned("payment_accounts", input.paymentAccountId, "Payment account"),
+    assertOwned("accounts", input.accountId, "Account"),
+  ]);
+}
+
 async function ownedEventId(id: string | null | undefined): Promise<string | null> {
   if (!id) return null;
   const event = await db.findById("events", id);
@@ -2498,6 +2521,7 @@ export async function getInvoice(id: string): Promise<Invoice | null> {
 export async function createInvoice(raw: NewInvoiceInput): Promise<Invoice> {
   const input = v.invoiceInput.parse(raw) as NewInvoiceInput;
   const userId = await getUserId();
+  await assertInvoiceRefsOwned(input);
   const now = new Date().toISOString();
   const id = randomUUID();
   const prefs = normalizeInvoicePrefs(input.fieldPrefs);
@@ -2552,6 +2576,7 @@ export async function updateInvoice(
   if (existing.status !== "draft") {
     throw new Error("Only draft invoices can be edited");
   }
+  await assertInvoiceRefsOwned(input);
   const now = new Date().toISOString();
   const prefs = normalizeInvoicePrefs(input.fieldPrefs);
   const lines = applyPrefsToLines(input.lines, prefs);
